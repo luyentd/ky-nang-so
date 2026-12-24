@@ -545,7 +545,7 @@
         // ============================================================
         // 1. GLOBAL CONFIG & FIREBASE INIT
         // ============================================================
-        const ADMIN_PASS = "admin123"; // <-- ĐỔI MẬT KHẨU GIẢNG VIÊN TẠI ĐÂY
+        const ADMIN_PASS = "trandinh@123"; // <-- ĐỔI MẬT KHẨU GIẢNG VIÊN TẠI ĐÂY
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'qnu-digital-ai-exam-2026';
         const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
         let geminiApiKey = "";
@@ -786,34 +786,57 @@
             if (!key) {
                 throw new Error("Chưa nhập Gemini API Key! Vui lòng dán Key vào ô trên thanh công cụ.");
             }
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(key)}`;
-            const controller = new AbortController();
-            const timeoutId = setTimeout(() => controller.abort(), 15000);
 
-            try {
-                const res = await fetch(url, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    signal: controller.signal,
-                    body: JSON.stringify({
-                        systemInstruction: { parts: [{ text: systemPrompt }] },
-                        contents: [{ parts: [{ text: userContent }] }],
-                        generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
-                    })
-                });
-                clearTimeout(timeoutId);
-                if (!res.ok) {
-                    const errBody = await res.text();
-                    throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 120)}`);
+            const modelsToTry = [
+                "gemini-3-flash-preview",
+                "gemini-2.5-flash-lite",
+                "gemini-2.0-flash-lite",
+                "gemini-2.5-flash"
+            ];
+
+            let lastError = null;
+            for (const model of modelsToTry) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+                try {
+                    const res = await fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        signal: controller.signal,
+                        body: JSON.stringify({
+                            systemInstruction: { parts: [{ text: systemPrompt }] },
+                            contents: [{ parts: [{ text: userContent }] }],
+                            generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
+                        })
+                    });
+                    clearTimeout(timeoutId);
+
+                    if (res.status === 404) {
+                        // Model không khả dụng cho tài khoản này -> tự động thử model tiếp theo
+                        continue;
+                    }
+                    if (!res.ok) {
+                        const errBody = await res.text();
+                        throw new Error(`HTTP ${res.status} (${model}): ${errBody.slice(0, 120)}`);
+                    }
+                    const data = await res.json();
+                    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+                    return JSON.parse(text);
+                } catch (err) {
+                    clearTimeout(timeoutId);
+                    lastError = err;
+                    if (err.name === "AbortError") {
+                        throw new Error("Hết thời gian chờ (Timeout 15 giây). Vui lòng thử lại.");
+                    }
+                    // Nếu là lỗi khác 404 (ví dụ 403, 429) thì dừng và báo ngay
+                    if (!String(err.message).includes("404")) {
+                        throw err;
+                    }
                 }
-                const data = await res.json();
-                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-                return JSON.parse(text);
-            } catch (err) {
-                clearTimeout(timeoutId);
-                if (err.name === "AbortError") throw new Error("Hết thời gian chờ (Timeout 15 giây). Vui lòng thử lại.");
-                throw err;
             }
+            throw lastError || new Error("Không tìm thấy model Gemini nào khả dụng cho API Key này.");
         }
 
         async function gradeExcelWithAI(f1, f2, f3, f4) {
