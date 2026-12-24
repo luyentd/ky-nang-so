@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ thống Thi trực tuyến - Kỹ năng số & Ứng dụng AI | ĐH Quy Nhơn</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- SheetJS for Excel Import/Export (.xlsx) -->
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        .fade-in { animation: fadeIn 0.25s ease-in-out; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .timer-warning { animation: pulseWarn 1s infinite; }
+        @keyframes pulseWarn {
+            0%, 100% { background-color: #fef2f2; color: #dc2626; border-color: #fecaca; }
+            50% { background-color: #fee2e2; color: #b91c1c; border-color: #f87171; }
+        }
+        .no-select-exam {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Top Navigation Header -->
+    <header class="bg-blue-900 text-white shadow-md sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="bg-white/10 p-2 rounded-lg border border-white/20">
+                    <i data-lucide="graduation-cap" class="w-6 h-6 text-blue-200"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base sm:text-lg leading-tight tracking-tight">HỆ THỐNG THI TRỰC TUYẾN</h1>
+                    <p class="text-[11px] sm:text-xs text-blue-200">Môn: Kỹ năng số & Ứng dụng AI • ĐH Quy Nhơn</p>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <!-- Connection Status -->
+                <div id="dbStatusBadge" class="hidden md:flex items-center space-x-1.5 text-xs bg-blue-800/80 px-2.5 py-1 rounded-full border border-blue-700">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse" id="dbStatusDot"></span>
+                    <span id="dbStatusText">Đang kết nối...</span>
+                </div>
+
+                <!-- Timer when exam is active -->
+                <div id="headerTimer" class="hidden items-center space-x-2 bg-white text-blue-900 px-3 py-1.5 rounded-lg font-mono font-bold text-sm sm:text-base shadow-sm border border-blue-200">
+                    <i data-lucide="clock" class="w-4 h-4 text-blue-600"></i>
+                    <span id="timerDisplay">60:00</span>
+                </div>
+
+                <!-- Switch Role Button -->
+                <button id="toggleAdminBtn" onclick="window.toggleAdminView()" class="flex items-center space-x-1.5 bg-blue-800 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium px-3 py-1.5 rounded-lg border border-blue-600 transition">
+                    <i data-lucide="shield-check" class="w-4 h-4"></i>
+                    <span id="toggleAdminBtnText">Giảng viên</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ================= VIEW 1: STUDENT LOGIN & INFO ================= -->
+        <section id="viewLogin" class="max-w-xl mx-auto mt-4 sm:mt-8 fade-in">
+            <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+                <div class="bg-gradient-to-r from-blue-800 to-blue-600 p-6 text-white">
+                    <h2 class="text-xl font-bold flex items-center gap-2">
+                        <i data-lucide="user-check" class="w-6 h-6"></i>
+                        Đăng nhập phòng thi Sinh viên
+                    </h2>
+                    <p class="text-sm text-blue-100 mt-1">Sử dụng tài khoản do giảng viên cấp. Thời gian làm bài: <strong>60 phút</strong> (20 câu trắc nghiệm ngẫu nhiên + Thực hành Excel + Ứng dụng AI).</p>
+                </div>
+
+                <form id="studentLoginForm" class="p-6 space-y-5">
+                    <!-- Auth box -->
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider">1. Thông tin đăng nhập</h3>
+                            <span class="text-xs text-blue-700 bg-blue-50 px-2 py-0.5 rounded font-medium border border-blue-100">Demo: sv01 / 123456 • sv02 / 123456</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Tài khoản (Username) *</label>
+                                <input type="text" id="loginUsername" required placeholder="VD: sv01" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Mật khẩu *</label>
+                                <input type="password" id="loginPassword" required placeholder="••••••" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Student Info Confirmation -->
+                    <div class="space-y-4">
+                        <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider">2. Xác nhận thông tin thí sinh</h3>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Họ và tên *</label>
+                                <input type="text" id="stuFullName" required placeholder="Nguyễn Văn An" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Mã sinh viên (MSSV) *</label>
+                                <input type="text" id="stuMssv" required placeholder="4951050001" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Lớp *</label>
+                                <select id="stuClass" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                                    <option value="">-- Chọn lớp của bạn --</option>
+                                    <option value="GDTH K49C">GDTH K49C</option>
+                                    <option value="GDMN K49C">GDMN K49C</option>
+                                    <option value="NNA K49B">NNA K49B</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-600 mb-1">Email <span class="text-slate-400 font-normal">(Không bắt buộc)</span></label>
+                                <input type="email" id="stuEmail" placeholder="sinhvien@st.qnu.edu.vn" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="loginError" class="hidden text-sm text-red-600 bg-red-50 border border-red-200 p-3 rounded-lg flex items-center gap-2">
+                        <i data-lucide="alert-circle" class="w-4 h-4 shrink-0"></i>
+                        <span id="loginErrorText"></span>
+                    </div>
+
+                    <button type="submit" id="btnStartExam" class="w-full bg-blue-700 hover:bg-blue-800 text-white font-semibold py-3 px-4 rounded-xl shadow-md hover:shadow-lg transition flex items-center justify-center gap-2">
+                        <span>Bắt đầu làm bài (60 phút)</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 2: STUDENT EXAM ================= -->
+        <section id="viewExam" class="hidden fade-in space-y-6">
+            <!-- Exam Meta Bar -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4 sticky top-20 z-30">
+                <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm">
+                    <span class="inline-flex items-center gap-1.5 bg-blue-100 text-blue-800 font-bold px-3 py-1 rounded-full">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>
+                        Đề ngẫu nhiên #<span id="examCodeLabel"></span>
+                    </span>
+                    <span class="text-slate-600">Thí sinh: <strong id="examStuName" class="text-slate-900"></strong></span>
+                    <span class="text-slate-400">|</span>
+                    <span class="text-slate-600">MSSV: <strong id="examStuMssv" class="text-slate-900"></strong></span>
+                    <span class="text-slate-400 hidden sm:inline">|</span>
+                    <span class="text-slate-600 hidden sm:inline">Lớp: <strong id="examStuClass" class="text-blue-800"></strong></span>
+                </div>
+                <div class="flex items-center gap-3 w-full sm:w-auto">
+                    <div class="flex-1 sm:w-44 bg-slate-200 rounded-full h-2.5 overflow-hidden">
+                        <div id="examProgressBar" class="bg-blue-600 h-2.5 rounded-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                    <span id="examProgressText" class="text-xs font-semibold text-slate-600 whitespace-nowrap">0% hoàn thành</span>
+                </div>
+            </div>
+
+            <!-- Part 1: Multiple Choice (20 random out of 50) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-50 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-blue-900">PHẦN 1: TRẮC NGHIỆM KIẾN THỨC & TÌNH HUỐNG (20 CÂU)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Hệ thống tự động chọn ngẫu nhiên 20 câu từ ngân hàng 50 câu chuẩn đề cương (0.2 điểm/câu).</p>
+                    </div>
+                    <span class="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg">4.0 điểm</span>
+                </div>
+                <div id="mcqContainer" class="p-6 space-y-6">
+                    <!-- Dynamic 20 MCQs injected here -->
+                </div>
+            </div>
+
+            <!-- Part 2: Practical Excel (3.0 pts) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-50 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-emerald-900">PHẦN 2: THỰC HÀNH XỬ LÝ DỮ LIỆU EXCEL (4 YÊU CẦU)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Tải file dữ liệu mẫu `.xlsx`, thực hiện trên Excel máy tính rồi dán chính xác công thức vào từng ô.</p>
+                    </div>
+                    <span class="text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg">3.0 điểm</span>
+                </div>
+
+                <div class="p-6 space-y-6">
+                    <!-- File Structure Description Table -->
+                    <div class="bg-emerald-50/50 border border-emerald-200 rounded-xl p-4 sm:p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h4 class="font-bold text-emerald-900 text-sm sm:text-base flex items-center gap-2">
+                                    <i data-lucide="table" class="w-5 h-5 text-emerald-600"></i>
+                                    Mô tả cấu trúc file Excel: <code class="bg-white px-2 py-0.5 rounded border border-emerald-300 text-emerald-800 text-xs">KetQua_HocTap_QNU_K49.xlsx</code>
+                                </h4>
+                                <p class="text-xs text-slate-600 mt-1">Gồm 2 trang tính (Sheet): <strong>Sheet1: <code class="text-emerald-800">DuLieuSV</code></strong> (dòng tiêu đề ở dòng 1, dữ liệu sinh viên từ dòng 2 đến dòng 51) và <strong>Sheet2: <code class="text-emerald-800">BangQuyDoi</code></strong> (bảng tra cứu xếp loại/học bổng ở vùng <code>A2:B5</code>).</p>
+                            </div>
+                            <button type="button" onclick="window.downloadSampleExcelXLSX()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-lg shadow-sm transition shrink-0">
+                                <i data-lucide="download" class="w-4 h-4"></i>
+                                Tải file Excel mẫu (.xlsx)
+                            </button>
+                        </div>
+
+                        <div class="overflow-x-auto bg-white rounded-lg border border-emerald-200">
+                            <table class="w-full text-left text-xs border-collapse">
+                                <thead>
+                                    <tr class="bg-emerald-100/70 text-emerald-950 border-b border-emerald-200">
+                                        <th class="py-2 px-3 font-bold">Cột</th>
+                                        <th class="py-2 px-3 font-bold">Tên tiêu đề (Dòng 1)</th>
+                                        <th class="py-2 px-3 font-bold">Kiểu dữ liệu</th>
+                                        <th class="py-2 px-3 font-bold">Ý nghĩa / Ví dụ</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-100 text-slate-700">
+                                    <tr><td class="py-1.5 px-3 font-mono font-bold text-emerald-700">A</td><td class="py-1.5 px-3 font-semibold">Mã SV</td><td class="py-1.5 px-3">Văn bản (Text)</td><td class="py-1.5 px-3">Mã số sinh viên (VD: 4951050001)</td></tr>
+                                    <tr><td class="py-1.5 px-3 font-mono font-bold text-emerald-700">B</td><td class="py-1.5 px-3 font-semibold">Họ và tên</td><td class="py-1.5 px-3">Văn bản (Text)</td><td class="py-1.5 px-3">Họ tên đầy đủ của sinh viên</td></tr>
+                                    <tr><td class="py-1.5 px-3 font-mono font-bold text-emerald-700">C</td><td class="py-1.5 px-3 font-semibold">Lớp</td><td class="py-1.5 px-3">Văn bản (Text)</td><td class="py-1.5 px-3">GDTH K49C, GDMN K49C hoặc NNA K49B</td></tr>
+                                    <tr><td class="py-1.5 px-3 font-mono font-bold text-emerald-700">D</td><td class="py-1.5 px-3 font-semibold">Điểm quá trình</td><td class="py-1.5 px-3">Số thực (0–10)</td><td class="py-1.5 px-3">Điểm chuyên cần & giữa kỳ (trọng số 40%)</td></tr>
+                                    <tr><td class="py-1.5 px-3 font-mono font-bold text-emerald-700">E</td><td class="py-1.5 px-3 font-semibold">Điểm cuối kỳ</td><td class="py-1.5 px-3">Số thực (0–10)</td><td class="py-1.5 px-3">Điểm thi kết thúc học phần (trọng số 60%)</td></tr>
+                                    <tr><td class="py-1.5 px-3 font-mono font-bold text-emerald-700">F</td><td class="py-1.5 px-3 font-semibold">Số buổi vắng</td><td class="py-1.5 px-3">Số nguyên</td><td class="py-1.5 px-3">Số buổi nghỉ học (từ 0 đến 6 buổi)</td></tr>
+                                    <tr><td class="py-1.5 px-3 font-mono font-bold text-emerald-700">G</td><td class="py-1.5 px-3 font-semibold">Điểm tổng kết / Kết quả</td><td class="py-1.5 px-3">Công thức</td><td class="py-1.5 px-3">Cột trống để sinh viên tính toán (hàng 2 đến 51)</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <p class="text-[11px] text-slate-600"><strong>Lưu ý Sheet2 (<code class="text-emerald-800">BangQuyDoi</code>):</strong> Cột <code>A2:A5</code> là ngưỡng điểm tối thiểu (<code>0</code>, <code>5</code>, <code>7</code>, <code>8.5</code>); Cột <code>B2:B5</code> là Mức học bổng tương ứng (<code>Không đạt</code>, <code>Khuyến khích</code>, <code>Khá</code>, <code>Xuất sắc</code>).</p>
+                    </div>
+
+                    <!-- 4 Practical Excel Tasks (No correct formula hints) -->
+                    <div class="space-y-4">
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
+                            <label class="block text-xs sm:text-sm font-semibold text-slate-800">
+                                <span class="bg-emerald-600 text-white text-[11px] px-2 py-0.5 rounded mr-1.5">Yêu cầu 1 (0.75đ)</span>
+                                Tại ô <code>G2</code>, viết công thức tính <strong>Điểm tổng kết</strong> cho sinh viên đầu tiên biết Điểm quá trình (<code>D2</code>) chiếm <strong>40%</strong>, Điểm cuối kỳ (<code>E2</code>) chiếm <strong>60%</strong>, làm tròn đến 1 chữ số thập phân.
+                            </label>
+                            <input type="text" id="ans_ex1" oninput="window.updateExamProgress()" placeholder="=TEN_HAM(bieu_thuc, so_chu_so)" class="w-full font-mono text-xs sm:text-sm px-3 py-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
+                            <label class="block text-xs sm:text-sm font-semibold text-slate-800">
+                                <span class="bg-emerald-600 text-white text-[11px] px-2 py-0.5 rounded mr-1.5">Yêu cầu 2 (0.75đ)</span>
+                                Viết công thức xét điều kiện <strong>Đủ điều kiện thi/Qua môn</strong> cho dòng 2: Nếu Điểm tổng kết (<code>G2</code>) &gt;= <strong>5.0</strong> VÀ Số buổi vắng (<code>F2</code>) &lt;= <strong>3</strong> thì ghi <code>"Đạt"</code>, ngược lại ghi <code>"Học lại"</code>.
+                            </label>
+                            <input type="text" id="ans_ex2" oninput="window.updateExamProgress()" placeholder="=TEN_HAM(dieu_kien_ket_hop, ket_qua_1, ket_qua_2)" class="w-full font-mono text-xs sm:text-sm px-3 py-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
+                            <label class="block text-xs sm:text-sm font-semibold text-slate-800">
+                                <span class="bg-emerald-600 text-white text-[11px] px-2 py-0.5 rounded mr-1.5">Yêu cầu 3 (0.75đ)</span>
+                                Viết công thức đếm xem có bao nhiêu sinh viên lớp <strong>"GDTH K49C"</strong> (cột <code>C2:C51</code>) đạt Điểm tổng kết từ <strong>8.0 trở lên</strong> (cột <code>G2:G51</code>) và số buổi vắng <strong>bằng 0</strong> (cột <code>F2:F51</code>).
+                            </label>
+                            <input type="text" id="ans_ex3" oninput="window.updateExamProgress()" placeholder="=TEN_HAM(vung_1, dieu_kien_1, vung_2, dieu_kien_2, ...)" class="w-full font-mono text-xs sm:text-sm px-3 py-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
+                            <label class="block text-xs sm:text-sm font-semibold text-slate-800">
+                                <span class="bg-emerald-600 text-white text-[11px] px-2 py-0.5 rounded mr-1.5">Yêu cầu 4 (0.75đ)</span>
+                                Viết công thức tra cứu dựa vào Điểm tổng kết tại ô <code>G2</code> để dò tìm <strong>Mức học bổng</strong> tương đối từ bảng quy đổi ở sheet <code>BangQuyDoi!$A$2:$B$5</code> (cột trả về là cột 2).
+                            </label>
+                            <input type="text" id="ans_ex4" oninput="window.updateExamProgress()" placeholder="=TEN_HAM(gia_tri_do, bang_tra_cuu, cot_ket_qua, kieu_do)" class="w-full font-mono text-xs sm:text-sm px-3 py-2.5 bg-white border border-slate-300 rounded-lg focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Part 3: AI Applications (2 Independent Tasks - 3.0 pts) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-50 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base sm:text-lg font-bold text-indigo-900">PHẦN 3: ỨNG DỤNG AI (2 NHIỆM VỤ ĐỘC LẬP)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Chấm tự động bằng Gemini AI cho từng nhiệm vụ (kiểm tra cú pháp JSON, độ sạch dữ liệu và cấu trúc Prompt).</p>
+                    </div>
+                    <span class="text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 px-2.5 py-1 rounded-lg">3.0 điểm</span>
+                </div>
+
+                <div class="p-6 space-y-6">
+                    <!-- TASK 1: Data Cleaning & JSON Extraction -->
+                    <div class="bg-indigo-50/50 border border-indigo-200 rounded-xl p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="font-bold text-indigo-950 text-sm sm:text-base flex items-center gap-2">
+                                <span class="bg-indigo-600 text-white text-xs px-2 py-0.5 rounded">Nhiệm vụ 1 (1.5đ)</span>
+                                Xử lý &amp; Làm sạch dữ liệu thành định dạng JSON
+                            </h4>
+                            <span class="text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">Lọc thông tin nhiễu &amp; cập nhật</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                            Đọc đoạn tin nhắn Zalo nhóm dưới đây về việc chuẩn bị <strong>Ngày hội Kỹ năng số K49</strong>. Đoạn hội thoại chứa nhiều câu tán gẫu, ý kiến bị hủy bỏ và thông tin thay đổi giữa chừng. Hãy sử dụng công cụ AI (kèm quy tắc lọc do bạn tự thiết kế) để trích xuất và chuẩn hóa thành một <strong>mảng JSON hợp lệ</strong> gồm các đối tượng có đúng 4 khóa: <code class="bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-indigo-800">cong_viec</code>, <code class="bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-indigo-800">nguoi_phu_trach</code>, <code class="bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-indigo-800">han_chot</code> (định dạng <code>DD/MM/2026</code>), và <code class="bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-indigo-800">trang_thai</code> (<code>"Đang thực hiện"</code> hoặc <code>"Chưa bắt đầu"</code> hoặc <code>"Hoàn thành"</code>). <em>Chỉ dán mảng JSON kết quả vào ô trả lời bên dưới (không kèm văn bản giải thích thừa).</em>
+                        </p>
+                        <div class="bg-white border border-slate-200 rounded-lg p-3.5 text-xs text-slate-700 font-mono leading-relaxed space-y-1 no-select-exam">
+                            <p><strong>[08:15] Lan (Lớp trưởng):</strong> Cả nhóm ơi họp gấp chuyện Ngày hội nhé. Mai nhớ đi học đúng giờ nha.</p>
+                            <p><strong>[08:17] Minh:</strong> Tối qua ai coi đá banh không, hay quá trời :)) À vụ thiết kế poster sự kiện tớ nhận làm nhé, chắc tối 26/12 xong.</p>
+                            <p><strong>[08:20] Hoa:</strong> Ok Minh. Poster xong nhớ gửi tớ. Còn phần chuẩn bị câu hỏi minigame Kahoot thì ban đầu tớ tính giao Hùng, nhưng Hùng bận đi làm thêm nên tớ sẽ tự làm luôn, hạn chót 27/12/2026 nhé. Hiện tớ soạn được nửa rồi.</p>
+                            <p><strong>[08:22] Hùng:</strong> Cảm ơn Hoa nha, cứu tinh! Vậy tớ lo phần đặt mua 30 phần quà bánh kẹo nhé, trưa nay tớ chốt xong hết rồi (24/12).</p>
+                            <p><strong>[08:25] Lan:</strong> Đợi xíu, cô vừa nhắn đổi kế hoạch: Poster Minh không cần làm nữa vì khoa gửi mẫu chung rồi. Minh chuyển sang làm slide dẫn chương trình cho MC nhé, hạn chót lùi sang 28/12.</p>
+                            <p><strong>[08:27] Trang:</strong> Chốt nha, còn việc thuê loa kẹo kéo chắc để tớ gọi hỏi giá, chưa bắt đầu đâu, hạn 27/12.</p>
+                            <p><strong>[08:29] Minh:</strong> Ok lớp trưởng, tớ hủy vụ poster, quay sang làm slide MC nhé (chưa bắt đầu). Trưa nay ăn bún chả cá không cả nhà?</p>
+                        </div>
+                        <textarea id="answerDataJson" rows="7" oninput="window.updateExamProgress()" placeholder='[{"cong_viec": "...", "nguoi_phu_trach": "...", "han_chot": "DD/MM/2026", "trang_thai": "..."}]' class="w-full font-mono text-xs sm:text-sm p-3.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none bg-white leading-relaxed"></textarea>
+                    </div>
+
+                    <!-- TASK 2: Prompt Engineering -->
+                    <div class="bg-indigo-50/50 border border-indigo-200 rounded-xl p-5 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h4 class="font-bold text-indigo-950 text-sm sm:text-base flex items-center gap-2">
+                                <span class="bg-indigo-600 text-white text-xs px-2 py-0.5 rounded">Nhiệm vụ 2 (1.5đ)</span>
+                                Thiết kế Prompt hoàn chỉnh từ ghi chú rời rạc
+                            </h4>
+                            <span class="text-[11px] font-semibold text-red-600 bg-red-50 px-2 py-0.5 rounded border border-red-200">Cảnh báo chống copy-paste</span>
+                        </div>
+                        <div class="text-xs sm:text-sm text-slate-700 leading-relaxed space-y-2 no-select-exam">
+                            <p>Dưới đây là các ghi chú rời rạc của tổ chuyên môn sau một buổi họp nhanh về việc soạn <strong>hoạt động trải nghiệm về An toàn thông tin &amp; Ứng xử mạng xã hội</strong> cho lớp học của bạn:</p>
+                            <div class="bg-white border border-slate-200 rounded-lg p-3.5 text-xs text-slate-700 space-y-1">
+                                <p>• <em>Ghi chú:</em> tổ chức hoạt động 45 phút cho lớp cuối cấp tiểu học (hoặc lớp mầm non/ngoại ngữ tùy ngành).</p>
+                                <p>• <em>Vấn đề:</em> học sinh hay xem video ngắn không kiểm soát, dễ tin tin giả trên mạng.</p>
+                                <p>• <em>Ràng buộc ngầm:</em> không giảng lý thuyết khô khan, không dùng từ chuyên ngành IT khó hiểu, không chiếu video dài quá 3 phút, cần có trò chơi tương tác nhóm 4 người, giáo viên không tốn tiền mua đạo cụ đắt.</p>
+                                <p>• <em>Sản phẩm mong muốn:</em> kịch bản chi tiết dễ cầm tay dạy ngay (cần chia rõ từng mốc thời gian, hoạt động của GV, hoạt động của HS và mục tiêu cần đạt).</p>
+                            </div>
+                            <p class="text-red-700 bg-red-50 border border-red-200 rounded-lg p-2.5 text-xs">
+                                <strong>Lưu ý chống sao chép:</strong> Nếu bạn <em>copy nguyên văn đoạn ghi chú trên hoặc chụp màn hình gửi thẳng cho ChatGPT/Gemini</em>, AI sẽ chỉ sinh ra kết quả cơ bản, thiếu cấu trúc và không đạt yêu cầu. Hãy <strong>tự viết lại 01 câu lệnh (Prompt) hoàn chỉnh</strong> thể hiện đủ 5 yếu tố: <strong>Vai trò (Role)</strong>, <strong>Bối cảnh/Đối tượng (Context)</strong>, <strong>Nhiệm vụ cụ thể (Task)</strong>, <strong>Ràng buộc (Constraints)</strong> và <strong>Định dạng đầu ra (Output Format)</strong>.
+                            </p>
+                        </div>
+                        <textarea id="answerPrompt" rows="7" oninput="window.updateExamProgress()" placeholder="Tự thiết kế câu lệnh (Prompt) đầy đủ 5 yếu tố Role, Context, Task, Constraints, Output Format của bạn tại đây..." class="w-full text-sm p-3.5 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none bg-white leading-relaxed"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Submit Button Bar -->
+            <div class="flex justify-end pb-8">
+                <button type="button" onclick="window.openSubmitConfirm()" class="bg-blue-700 hover:bg-blue-800 text-white font-bold py-3.5 px-8 rounded-xl shadow-lg hover:shadow-xl transition flex items-center gap-2 text-base">
+                    <i data-lucide="send" class="w-5 h-5"></i>
+                    Nộp bài thi
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 3: SUBMISSION SUCCESS (STRICTLY NO SCORE SHOWN) ================= -->
+        <section id="viewSubmitted" class="hidden max-w-lg mx-auto mt-12 fade-in">
+            <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-8 text-center space-y-5">
+                <div class="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto">
+                    <i data-lucide="check-circle-2" class="w-12 h-12"></i>
+                </div>
+                <h2 class="text-2xl font-bold text-slate-800">Đã nộp bài thành công!</h2>
+                <p class="text-slate-600 text-sm leading-relaxed">
+                    Hệ thống đã ghi nhận bài làm của bạn. Vui lòng giữ trật tự và chờ hiệu lệnh của giám thị coi thi. Điểm thi sẽ được giảng viên công bố theo quy định của Nhà trường.
+                </p>
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 text-left text-xs sm:text-sm space-y-1.5 text-slate-600">
+                    <p><strong>Thí sinh:</strong> <span id="doneName"></span></p>
+                    <p><strong>MSSV:</strong> <span id="doneMssv"></span></p>
+                    <p><strong>Lớp:</strong> <span id="doneClass"></span></p>
+                    <p><strong>Thời gian nộp:</strong> <span id="doneTime"></span></p>
+                </div>
+                <button onclick="window.resetToLogin()" class="inline-flex items-center gap-2 text-sm text-blue-700 hover:text-blue-900 font-medium mt-2">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    Quay lại màn hình đăng nhập
+                </button>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 4: ADMIN LOGIN ================= -->
+        <section id="viewAdminLogin" class="hidden max-w-md mx-auto mt-12 fade-in">
+            <div class="bg-white rounded-2xl shadow-lg border border-slate-200 overflow-hidden">
+                <div class="bg-slate-800 p-6 text-white">
+                    <h2 class="text-lg font-bold flex items-center gap-2">
+                        <i data-lucide="lock" class="w-5 h-5 text-blue-400"></i>
+                        Đăng nhập Quản trị (Giảng viên)
+                    </h2>
+                    <p class="text-xs text-slate-300 mt-1">Mật khẩu mặc định: <code class="bg-slate-700 px-1.5 py-0.5 rounded text-blue-300">admin123</code></p>
+                </div>
+                <form id="adminLoginForm" class="p-6 space-y-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">Mật khẩu quản trị</label>
+                        <input type="password" id="adminPasswordInput" required placeholder="Nhập mật khẩu..." class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                    <div id="adminLoginError" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 p-2.5 rounded-lg"></div>
+                    <button type="submit" class="w-full bg-slate-800 hover:bg-slate-900 text-white font-semibold py-2.5 rounded-lg transition">
+                        Truy cập Dashboard
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- ================= VIEW 5: ADMIN DASHBOARD ================= -->
+        <section id="viewAdminDashboard" class="hidden fade-in space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="layout-dashboard" class="w-6 h-6 text-blue-700"></i>
+                        Bảng Quản trị Kỳ thi (Real-time)
+                    </h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Quản lý tài khoản sinh viên, xem bài nộp & chấm AI real-time từ Firestore, xuất bảng điểm Excel (.xlsx).</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="window.downloadTemplateStudentCSV()" class="inline-flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold px-3 py-2 rounded-lg border border-slate-300 transition">
+                        <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                        Tải CSV mẫu
+                    </button>
+                    <label class="inline-flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer transition shadow-sm">
+                        <i data-lucide="upload" class="w-4 h-4"></i>
+                        Upload CSV Sinh viên
+                        <input type="file" id="csvUploadInput" accept=".csv" class="hidden" onchange="window.handleStudentCSVUpload(event)">
+                    </label>
+                    <button onclick="window.exportResultsToExcel()" class="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition shadow-sm">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Xuất Excel bảng điểm (.xlsx)
+                    </button>
+                </div>
+            </div>
+
+            <!-- AI Grading Control Bar -->
+            <div class="bg-indigo-50/80 border border-indigo-200 rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-sm">
+                <div class="flex-1 space-y-1">
+                    <h3 class="text-sm font-bold text-indigo-950 flex items-center gap-2">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-indigo-600"></i>
+                        Chấm tự động bằng Gemini AI (Chủ động cho Giảng viên)
+                    </h3>
+                    <p class="text-xs text-slate-600">Bài nộp của sinh viên được lưu thẳng lên Firestore (không gọi AI lúc nộp để tránh treo trên Google Sites). Nhập Gemini API Key bên cạnh để chấm phần Excel &amp; 2 nhiệm vụ AI.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <input type="password" id="geminiApiKeyInput" placeholder="Dán Gemini API Key (AIzaSy...)" class="w-56 sm:w-64 px-3 py-2 text-xs bg-white border border-indigo-300 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
+                    <button onclick="window.saveGeminiApiKey()" class="inline-flex items-center gap-1.5 bg-white hover:bg-indigo-100 text-indigo-800 text-xs font-semibold px-3 py-2 rounded-lg border border-indigo-300 transition">
+                        <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                        Lưu Key
+                    </button>
+                    <button id="btnGradeAllPending" onclick="window.gradeAllPendingAI()" class="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition shadow-sm">
+                        <i data-lucide="bot" class="w-4 h-4"></i>
+                        Chấm AI tất cả bài chưa chấm
+                    </button>
+                </div>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-medium">Tổng bài nộp</p>
+                    <p id="statTotalSubs" class="text-2xl font-bold text-blue-900 mt-1">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-medium">Điểm trung bình</p>
+                    <p id="statAvgScore" class="text-2xl font-bold text-emerald-700 mt-1">0.00</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-medium">Tài khoản đã cấp</p>
+                    <p id="statTotalStudents" class="text-2xl font-bold text-indigo-700 mt-1">0</p>
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+                    <p class="text-xs text-slate-500 font-medium">Ngân hàng câu hỏi</p>
+                    <p class="text-sm font-bold text-blue-700 mt-2">50 câu TN (phát 20 ngẫu nhiên)</p>
+                </div>
+            </div>
+
+            <!-- Submissions Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                    <h3 class="font-bold text-slate-800 text-sm">Danh sách bài nộp của Sinh viên</h3>
+                    <span class="text-xs text-slate-500">Tự động cập nhật từ Firestore</span>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-600 border-b border-slate-200">
+                                <th class="py-3 px-4 font-semibold">Họ tên</th>
+                                <th class="py-3 px-4 font-semibold">MSSV</th>
+                                <th class="py-3 px-4 font-semibold">Lớp</th>
+                                <th class="py-3 px-4 font-semibold">Email</th>
+                                <th class="py-3 px-4 font-semibold text-center">TN (/4)</th>
+                                <th class="py-3 px-4 font-semibold text-center">Excel (/3)</th>
+                                <th class="py-3 px-4 font-semibold text-center">AI (/3)</th>
+                                <th class="py-3 px-4 font-semibold text-center text-blue-800">Tổng (/10)</th>
+                                <th class="py-3 px-4 font-semibold text-center">Trạng thái AI</th>
+                                <th class="py-3 px-4 font-semibold">Thời gian nộp</th>
+                                <th class="py-3 px-4 font-semibold text-center">Thao tác</th>
+                            </tr>
+                        </thead>
+                        <tbody id="submissionsTableBody" class="divide-y divide-slate-100">
+                            <tr>
+                                <td colspan="11" class="text-center py-8 text-slate-400">Chưa có bài nộp nào.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================= MODALS ================= -->
+    <div id="confirmSubmitModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4 fade-in">
+            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <i data-lucide="help-circle" class="w-5 h-5 text-blue-600"></i>
+                Xác nhận nộp bài
+            </h3>
+            <p class="text-sm text-slate-600">Bạn có chắc chắn muốn nộp bài thi ngay bây giờ? Sau khi nộp, bạn sẽ không thể chỉnh sửa bài làm.</p>
+            <div class="flex justify-end gap-3 pt-2">
+                <button onclick="window.closeSubmitConfirm()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition">Tiếp tục làm bài</button>
+                <button onclick="window.submitExam()" class="px-4 py-2 text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg transition">Xác nhận nộp</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="gradingOverlay" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4">
+            <div class="w-12 h-12 border-4 border-blue-200 border-t-blue-700 rounded-full animate-spin mx-auto"></div>
+            <h3 class="font-bold text-slate-800">Đang lưu bài làm...</h3>
+            <p id="gradingStatusText" class="text-xs text-slate-500">Vui lòng không đóng trình duyệt trong giây lát.</p>
+        </div>
+    </div>
+
+    <div id="detailModal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden fade-in">
+            <div class="px-6 py-4 bg-blue-900 text-white flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-base" id="detailModalTitle">Chi tiết bài làm</h3>
+                    <p class="text-xs text-blue-200" id="detailModalSubtitle"></p>
+                </div>
+                <button onclick="window.closeDetailModal()" class="text-white/80 hover:text-white p-1">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="detailModalBody" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
+        </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-5 right-5 bg-slate-900 text-white text-xs sm:text-sm px-4 py-3 rounded-xl shadow-lg z-50 flex items-center gap-2 fade-in">
+        <i data-lucide="info" class="w-4 h-4 text-blue-400"></i>
+        <span id="toastText"></span>
+    </div>
+
+    <!-- Firebase & Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, getDocs, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ============================================================
+        // 1. GLOBAL CONFIG & FIREBASE INIT
+        // ============================================================
+        const ADMIN_PASS = "trandinh@123"; // <-- ĐỔI MẬT KHẨU GIẢNG VIÊN TẠI ĐÂY
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'qnu-digital-ai-exam-2026';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : 
+        const firebaseConfig = {
+          apiKey: "AIzaSyD4ywMYh48CTH-dtWPibwhfWRmcXnmhoVg",
+          authDomain: "thi-kynangso-qnu.firebaseapp.com",
+          projectId: "thi-kynangso-qnu",
+          storageBucket: "thi-kynangso-qnu.firebasestorage.app",
+          messagingSenderId: "685558321537",
+          appId: "1:685558321537:web:c8822383d64d5eb3179880",
+          measurementId: "G-9K0V8DDLQL"
+        };
+
+        let geminiApiKey = "";
+        try { geminiApiKey = localStorage.getItem('qnu_gemini_api_key') || ""; } catch (e) {}
+
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        let isFirebaseReady = false;
+
+        let currentStudent = null;
+        let currentMCQs = [];
+        let examRandomCode = "101";
+        let timerInterval = null;
+        let timeLeftSeconds = 60 * 60;
+
+        let localStudents = [
+            { username: "sv01", password: "123456", hoten: "Nguyễn Văn An", mssv: "4951050001", lop: "GDTH K49C", email: "an.nv@st.qnu.edu.vn" },
+            { username: "sv02", password: "123456", hoten: "Trần Thị Bình", mssv: "4951050002", lop: "NNA K49B", email: "" }
+        ];
+        let studentsCache = [...localStudents];
+        let submissionsCache = [];
+
+        // ============================================================
+        // 2. UI HELPER FUNCTIONS
+        // ============================================================
+        const ALL_VIEWS = ['viewLogin', 'viewExam', 'viewSubmitted', 'viewAdminLogin', 'viewAdminDashboard'];
+        function showView(viewId) {
+            ALL_VIEWS.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            const target = document.getElementById(viewId);
+            if (target) target.classList.remove('hidden');
+
+            const timerEl = document.getElementById('headerTimer');
+            if (viewId === 'viewExam') {
+                timerEl.classList.remove('hidden');
+                timerEl.classList.add('flex');
+            } else {
+                timerEl.classList.add('hidden');
+                timerEl.classList.remove('flex');
+            }
+
+            const btnText = document.getElementById('toggleAdminBtnText');
+            if (viewId === 'viewAdminLogin' || viewId === 'viewAdminDashboard') {
+                btnText.textContent = "Trang thí sinh";
+            } else {
+                btnText.textContent = "Giảng viên";
+            }
+            lucide.createIcons();
+        }
+
+        window.toggleAdminView = function() {
+            const isAdminVisible = !document.getElementById('viewAdminLogin').classList.contains('hidden') ||
+                                   !document.getElementById('viewAdminDashboard').classList.contains('hidden');
+            if (isAdminVisible) {
+                showView(currentStudent ? 'viewExam' : 'viewLogin');
+            } else {
+                showView('viewAdminLogin');
+            }
+        };
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastText').textContent = msg;
+            toast.classList.remove('hidden');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3500);
+        }
+
+        function shuffleArray(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // ============================================================
+        // 3. QUESTION BANK (50 QUESTIONS COVERING CLO1 - CLO7)
+        // ============================================================
+        const QUESTION_BANK = [
+            // CLO1: Tổng quan kỹ năng số, công dân số, chuyển đổi số
+            { id: 1, clo: "CLO1", q: "Hoạt động nào sau đây thể hiện rõ nhất khái niệm 'Dấu chân số thụ động'?", opts: ["Đăng ảnh lên Facebook", "Gửi email cho giảng viên", "Trang web tự động lưu địa chỉ IP và lịch sử duyệt web", "Bình luận dưới video YouTube"], ans: 2 },
+            { id: 2, clo: "CLO1", q: "Chuyển đổi số trong giáo dục đại học tập trung chủ yếu vào điều gì?", opts: ["Chỉ mua thêm máy tính mới", "Thay đổi phương thức dạy, học và quản trị dựa trên công nghệ số và dữ liệu", "In thêm nhiều giáo trình giấy", "Cấm sinh viên dùng Internet"], ans: 1 },
+            { id: 3, clo: "CLO1", q: "Đặc điểm nào KHÔNG phải là phẩm chất của một công dân số có trách nhiệm?", opts: ["Tôn trọng bản quyền tác giả", "Kiểm chứng thông tin trước khi chia sẻ", "Tự do đăng tải thông tin cá nhân của người khác khi chưa được phép", "Ứng xử văn minh trên không gian mạng"], ans: 2 },
+            { id: 4, clo: "CLO1", q: "Khái niệm 'Kỹ năng số' (Digital Skills) bao gồm nội dung nào sau đây?", opts: ["Chỉ biết gõ văn bản bằng Word", "Khả năng truy cập, quản lý, đánh giá, sáng tạo và giao tiếp thông tin an toàn bằng công nghệ số", "Chỉ biết chơi game trên máy tính", "Biết sửa chữa phần cứng máy tính chuyên sâu"], ans: 1 },
+            { id: 5, clo: "CLO1", q: "Trong 3 giai đoạn: Số hóa dữ liệu (Digitization), Số hóa quy trình (Digitalization) và Chuyển đổi số (Digital Transformation), việc quét sách giấy thành file PDF thuộc giai đoạn nào?", opts: ["Số hóa dữ liệu (Digitization)", "Chuyển đổi số toàn diện", "Trí tuệ nhân tạo", "Tự động hóa quy trình"], ans: 0 },
+            { id: 6, clo: "CLO1", q: "Công nghệ nào cho phép lưu trữ và truy cập dữ liệu qua Internet thay vì chỉ trên ổ cứng máy tính cá nhân?", opts: ["Điện toán đám mây (Cloud Computing)", "Bộ nhớ RAM", "Ổ đĩa quang DVD", "Cáp mạng LAN nội bộ"], ans: 0 },
+            { id: 7, clo: "CLO1", q: "Đâu là ví dụ về dịch vụ công trực tuyến tại Việt Nam?", opts: ["Mạng xã hội giải trí", "Cổng Dịch vụ công Quốc gia", "Ứng dụng chỉnh sửa ảnh", "Trang web nghe nhạc"], ans: 1 },
+            { id: 8, clo: "CLO1", q: "Mục tiêu chính của Khung năng lực số cho công dân của UNESCO là gì?", opts: ["Thúc đẩy sử dụng công nghệ hiệu quả, an toàn và bền vững trong học tập và công việc", "Giới hạn người dùng truy cập Internet", "Chỉ dành cho kỹ sư phần mềm", "Thay thế hoàn toàn giáo viên"], ans: 0 },
+
+            // CLO2 & CLO3: Quản lý thông tin, tìm kiếm, điện toán đám mây
+            { id: 9, clo: "CLO3", q: "Để tìm chính xác tài liệu học thuật dạng file PDF về 'chuyển đổi số' chỉ từ các trường đại học Việt Nam, cú pháp Google nào là tối ưu nhất?", opts: ['"chuyển đổi số" filetype:pdf site:edu.vn', 'chuyển đổi số + pdf + edu.vn', 'allintitle:chuyển đổi số pdf edu.vn', '"chuyển đổi số" AND doc site:.vn'], ans: 0 },
+            { id: 10, clo: "CLO3", q: "Toán tử tìm kiếm nào trên Google giúp loại trừ một từ khóa không mong muốn khỏi kết quả tìm kiếm?", opts: ["Dấu cộng (+)", "Dấu trừ (-)", "Dấu ngoặc kép (\" \")", "Dấu sao (*)"], ans: 1 },
+            { id: 11, clo: "CLO2", q: "Trên Google Drive, nếu muốn chia sẻ một tài liệu cho sinh viên chỉ được xem và không được chỉnh sửa hay xóa, bạn chọn quyền nào?", opts: ["Người chỉnh sửa (Editor)", "Người xem (Viewer)", "Người nhận xét (Commenter)", "Chủ sở hữu (Owner)"], ans: 1 },
+            { id: 12, clo: "CLO3", q: "Tiêu chí CRAAP dùng để đánh giá độ tin cậy của thông tin trực tuyến bao gồm những yếu tố nào?", opts: ["Tính thời sự, Liên quan, Thẩm quyền, Chính xác, Mục đích", "Màu sắc, Phông chữ, Độ dài, Giá tiền, Tốc độ", "Lượt thích, Lượt chia sẻ, Số bình luận, Ảnh đại diện, Hashtag", "Chỉ cần có nhiều người chia sẻ"], ans: 0 },
+            { id: 13, clo: "CLO2", q: "Nền tảng nào sau đây được thiết kế chuyên biệt cho việc quản lý mã nguồn và cộng tác dự án phần mềm?", opts: ["GitHub", "TikTok", "Zalo", "Spotify"], ans: 0 },
+            { id: 14, clo: "CLO3", q: "Khi tìm kiếm tài liệu khoa học và bài báo nghiên cứu đáng tin cậy, công cụ nào sau đây phù hợp nhất?", opts: ["Google Scholar", "Facebook Watch", "Instagram Reels", "Trang tin lá cải"], ans: 0 },
+            { id: 15, clo: "CLO2", q: "Quy tắc đặt tên file khoa học trong quản lý dữ liệu cá nhân nên như thế nào?", opts: ["Ghi chung chung như 'final', 'baocao_moi_nhat'", "Rõ ràng, có cấu trúc ngày tháng/mã hiệu, không dùng ký tự đặc biệt lỗi font", "Dùng toàn bộ chữ in hoa và dấu chấm than", "Đặt tên thật dài chứa cả đoạn văn"], ans: 1 },
+            { id: 16, clo: "CLO2", q: "Dịch vụ lưu trữ đám mây OneDrive thuộc hệ sinh thái của công ty nào?", opts: ["Google", "Microsoft", "Apple", "Meta"], ans: 1 },
+
+            // CLO4: Tạo lập nội dung số & Bản quyền
+            { id: 17, clo: "CLO4", q: "Khi sử dụng một hình ảnh trên mạng có gắn giấy phép Creative Commons 'CC BY-NC', bạn được phép làm gì?", opts: ["Dùng cho mục đích thương mại không cần ghi nguồn", "Chia sẻ, chỉnh sửa cho mục đích phi thương mại và phải ghi rõ tên tác giả", "Chỉ được xem, không được tải về", "Đăng ký bản quyền thành của riêng mình"], ans: 1 },
+            { id: 18, clo: "CLO4", q: "Ký hiệu 'ND' (NoDerivatives) trong giấy phép Creative Commons có nghĩa là gì?", opts: ["Không được chia sẻ", "Không được phép chỉnh sửa, tạo tác phẩm phái sinh từ bản gốc", "Không cần ghi tên tác giả", "Bắt buộc trả phí"], ans: 1 },
+            { id: 19, clo: "CLO4", q: "Định dạng ảnh nào sau đây hỗ trợ nền trong suốt (transparent background) tốt nhất khi thiết kế bài giảng/infographic?", opts: ["JPG", "PNG", "BMP", "TXT"], ans: 1 },
+            { id: 20, clo: "CLO4", q: "Nguyên tắc quan trọng nhất khi thiết kế slide thuyết trình chuyên nghiệp là gì?", opts: ["Chép toàn bộ chữ từ giáo trình lên slide", "Tối giản chữ, dùng từ khóa, hình ảnh trực quan và độ tương phản màu chữ rõ ràng", "Dùng càng nhiều hiệu ứng chuyển động càng tốt", "Dùng 10 phông chữ khác nhau trên 1 slide"], ans: 1 },
+            { id: 21, clo: "CLO4", q: "Công cụ trực tuyến nào rất phổ biến giúp sinh viên thiết kế infographic, poster và slide nhanh chóng?", opts: ["Canva", "Notepad", "Calculator", "WinRAR"], ans: 0 },
+            { id: 22, clo: "CLO4", q: "Khi muốn xuất một tài liệu văn bản để gửi in ấn hoặc nộp bài mà không bị lệch bố cục/font chữ trên máy khác, nên chọn định dạng nào?", opts: [".DOCX", ".PDF", ".TXT", ".MP3"], ans: 1 },
+            { id: 23, clo: "CLO4", q: "Infographic là viết tắt của cụm từ nào?", opts: ["Information Graphic (Đồ họa thông tin)", "Internet Graphic", "Internal Program", "Instant Photo"], ans: 0 },
+            { id: 24, clo: "CLO4", q: "Đâu là hành vi vi phạm đạo đức học thuật và bản quyền số?", opts: ["Trích dẫn đúng nguồn tài liệu tham khảo", "Sao chép nguyên văn bài làm của người khác và nộp như bài của mình", "Sử dụng ảnh miễn phí bản quyền từ Unsplash/Pexels", "Tự vẽ biểu đồ minh họa"], ans: 1 },
+
+            // CLO5: Giao tiếp, cộng tác trực tuyến & Quản lý công việc
+            { id: 25, clo: "CLO5", q: "Khi gửi email công việc cho danh sách 50 đối tác không quen biết nhau và cần bảo mật địa chỉ email của từng người, bạn nên đặt họ vào trường nào?", opts: ["To", "Cc", "Bcc", "Subject"], ans: 2 },
+            { id: 26, clo: "CLO5", q: "Trong văn hóa giao tiếp qua email chuyên nghiệp, phần 'Tiêu đề' (Subject) nên được viết như thế nào?", opts: ["Để trống", "Viết toàn bộ IN HOA kèm nhiều dấu chấm than", "Ngắn gọn, súc tích và nêu rõ mục đích nội dung email", "Gõ nguyên nội dung bức thư vào tiêu đề"], ans: 2 },
+            { id: 27, clo: "CLO5", q: "Khi tham gia họp trực tuyến qua Zoom/Google Meet/MS Teams, nguyên tắc ứng xử cơ bản là gì?", opts: ["Bật micro liên tục kể cả khi không nói", "Tắt micro khi người khác đang trình bày, ăn mặc lịch sự và đúng giờ", "Vẽ bậy lên màn hình chia sẻ", "Đăng ảnh màn hình người khác để chế giễu"], ans: 1 },
+            { id: 28, clo: "CLO5", q: "Công cụ nào sau đây chuyên dùng để quản lý tiến độ công việc nhóm theo mô hình bảng Kanban (To Do - Doing - Done)?", opts: ["Trello", "Paint", "VLC Media Player", "Audacity"], ans: 0 },
+            { id: 29, clo: "CLO5", q: "Thuật ngữ 'Netiquette' (Văn hóa ứng xử số) đề cập đến điều gì?", opts: ["Quy tắc lịch sự, tôn trọng khi giao tiếp trên Internet", "Tốc độ đường truyền mạng", "Loại virus máy tính", "Phí dịch vụ Internet"], ans: 0 },
+            { id: 30, clo: "CLO5", q: "Khi dùng chức năng 'Reply All' (Trả lời tất cả) trong email, bạn nên cẩn trọng vì sao?", opts: ["Email sẽ bị xóa", "Tin nhắn sẽ gửi đến tất cả mọi người có trong danh sách To và Cc, có thể gây phiền nhiễu nếu không cần thiết", "Chỉ gửi cho người gửi ban đầu", "Không đính kèm được file"], ans: 1 },
+            { id: 31, clo: "CLO5", q: "Notion là công cụ đa năng giúp sinh viên làm gì hiệu quả nhất?", opts: ["Ghi chú, quản lý dự án nhóm, lập kế hoạch học tập và lưu trữ tri thức", "Chỉnh sửa video 4K chuyên nghiệp", "Cài đặt hệ điều hành", "Diệt virus máy tính"], ans: 0 },
+
+            // CLO6: An toàn thông tin, bảo mật và đạo đức số
+            { id: 32, clo: "CLO6", q: "Email từ 'support@nganhang-x-baomat.com' thông báo tài khoản sắp bị khóa và yêu cầu bấm link nhập mật khẩu là dấu hiệu của tấn công nào?", opts: ["DDoS (Từ chối dịch vụ)", "Phishing (Tấn công giả mạo)", "Ransomware (Mã độc tống tiền)", "SQL Injection"], ans: 1 },
+            { id: 33, clo: "CLO6", q: "Xác thực hai yếu tố (2FA) giúp tăng cường bảo mật tài khoản bằng cách nào?", opts: ["Bắt buộc đổi mật khẩu mỗi ngày", "Yêu cầu thêm một bước xác minh thứ hai (như mã OTP, ứng dụng Authenticator) ngoài mật khẩu", "Chia sẻ mật khẩu cho 2 người", "Ẩn địa chỉ email"], ans: 1 },
+            { id: 34, clo: "CLO6", q: "Mật khẩu nào sau đây được đánh giá là AN TOÀN NHẤT?", opts: ["12345678", "nguyenvanan2005", "Qnu@2026#Kns!9xP", "matkhau"], ans: 2 },
+            { id: 35, clo: "CLO6", q: "Mã độc 'Ransomware' hoạt động như thế nào?", opts: ["Mã hóa toàn bộ dữ liệu nạn nhân và đòi tiền chuộc để giải mã", "Tự động tăng tốc độ máy tính", "Dọn dẹp rác ổ đĩa", "Gợi ý bài hát hay"], ans: 0 },
+            { id: 36, clo: "CLO6", q: "Khi sử dụng Wi-Fi công cộng miễn phí tại quán cà phê, bạn KHÔNG nên làm gì?", opts: ["Đọc tin tức báo chí thông thường", "Thực hiện giao dịch ngân hàng trực tuyến hoặc đăng nhập tài khoản quan trọng không có VPN", "Xem bản đồ chỉ đường", "Tra cứu từ điển"], ans: 1 },
+            { id: 37, clo: "CLO6", q: "Vì sao bạn KHÔNG nên sử dụng cùng một mật khẩu cho tất cả các tài khoản mạng xã hội, email và ngân hàng?", opts: ["Vì khó nhớ", "Vì nếu một tài khoản bị lộ mật khẩu, kẻ gian có thể chiếm đoạt hàng loạt tài khoản khác", "Vì hệ thống sẽ tự xóa tài khoản", "Vì làm chậm tốc độ Internet"], ans: 1 },
+            { id: 38, clo: "CLO6", q: "Công cụ nào giúp lưu trữ và tạo mật khẩu mạnh, an toàn cho nhiều tài khoản khác nhau?", opts: ["Trình quản lý mật khẩu (Password Manager như Bitwarden, 1Password, Google Password Manager)", "File Word không đặt mật khẩu", "Ghi lên giấy dán ở màn hình công cộng", "Gửi qua tin nhắn nhóm công khai"], ans: 0 },
+            { id: 39, clo: "CLO6", q: "Khi nhận được cuộc gọi tự xưng là công an/ngân hàng yêu cầu đọc mã OTP để xác minh, bạn nên làm gì?", opts: ["Đọc ngay mã OTP để hợp tác", "Tuyệt đối KHÔNG cung cấp mã OTP, cúp máy và liên hệ số hotline chính thức của ngân hàng/cơ quan", "Chụp màn hình mã OTP gửi qua Zalo", "Chuyển tiền vào tài khoản lạ theo hướng dẫn"], ans: 1 },
+            { id: 40, clo: "CLO6", q: "Giao thức nào trên thanh địa chỉ trình duyệt cho biết kết nối đến trang web đang được mã hóa an toàn?", opts: ["http://", "https://", "ftp://", "file://"], ans: 1 },
+
+            // CLO7: Ứng dụng AI và dữ liệu số
+            { id: 41, clo: "CLO7", q: "Thuật ngữ 'AI tạo sinh' (Generative AI) dùng để chỉ loại AI nào?", opts: ["AI có khả năng tạo ra nội dung mới như văn bản, hình ảnh, âm thanh, mã code dựa trên dữ liệu đã học", "AI chỉ dùng để tính tổng Excel", "Phần cứng làm mát máy tính", "Hệ thống camera an ninh cũ"], ans: 0 },
+            { id: 42, clo: "CLO7", q: "Hiện tượng 'Ảo giác AI' (AI Hallucination) là gì?", opts: ["AI tự bịa ra thông tin, số liệu hoặc trích dẫn nghe rất thuyết phục nhưng sai sự thật", "AI bị nhiễm virus máy tính", "Màn hình máy tính bị nhấp nháy", "AI từ chối trả lời mọi câu hỏi"], ans: 0 },
+            { id: 43, clo: "CLO7", q: "Cấu trúc một Prompt hiệu quả (Prompt Engineering) thường bao gồm những thành phần chính nào?", opts: ["Vai trò (Role), Bối cảnh (Context), Nhiệm vụ (Task), Ràng buộc (Constraints), Định dạng đầu ra (Output Format)", "Chỉ cần 1 từ khóa ngắn", "Viết toàn bộ không dấu chấm phẩy", "Không cần nêu rõ đối tượng mục tiêu"], ans: 0 },
+            { id: 44, clo: "CLO7", q: "Khi sử dụng công cụ AI để hỗ trợ viết bài luận hoặc báo cáo học tập, điều nào sau đây là an toàn và có trách nhiệm?", opts: ["Dán thông tin mật/dữ liệu cá nhân nhạy cảm lên AI công cộng", "Tin tưởng 100% không cần kiểm chứng lại thông tin", "Dùng AI gợi ý ý tưởng, dàn ý, chỉnh sửa văn phong và tự kiểm chứng nguồn tin trước khi sử dụng", "Nhận toàn bộ nội dung AI viết là nghiên cứu thực tế của mình"], ans: 2 },
+            { id: 45, clo: "CLO7", q: "Công cụ nào của Google cho phép bạn tải lên tài liệu PDF/giáo trình cá nhân để AI tóm tắt và hỏi đáp bám sát nguồn tài liệu đó?", opts: ["NotebookLM", "Google Maps", "Google Translate", "Google Calendar"], ans: 0 },
+            { id: 46, clo: "CLO7", q: "Trong Excel, hàm nào dùng để đếm số ô thỏa mãn NHIỀU điều kiện cùng lúc?", opts: ["COUNT", "COUNTA", "COUNTIFS", "SUM"], ans: 2 },
+            { id: 47, clo: "CLO7", q: "Khi muốn AI trả về kết quả để dễ dàng đưa vào Excel hoặc hệ thống tự động, bạn nên yêu cầu định dạng đầu ra là gì?", opts: ["Một đoạn văn dài không xuống dòng", "Bảng (Table), CSV hoặc JSON với các cột/khóa rõ ràng", "Bài thơ lục bát", "Hình vẽ nguệch ngoạc"], ans: 1 },
+            { id: 48, clo: "CLO7", q: "Kỹ thuật 'Few-shot Prompting' có nghĩa là gì?", opts: ["Cung cấp cho AI vài ví dụ mẫu (input → output) ngay trong câu lệnh để AI hiểu rõ cách trình bày mong muốn", "Không gõ gì cả", "Chửi mắng AI để AI làm nhanh hơn", "Chỉ hỏi 1 từ duy nhất"], ans: 0 },
+            { id: 49, clo: "CLO7", q: "Trong Excel, công cụ nào giúp nhanh chóng tổng hợp, phân tích bảng dữ liệu lớn và tạo nền cho Dashboard trực quan?", opts: ["PivotTable", "WordArt", "Spell Check", "Page Break"], ans: 0 },
+            { id: 50, clo: "CLO7", q: "Nguyên tắc 'Human-in-the-loop' (Con người trong vòng lặp) khi ứng dụng AI nhấn mạnh điều gì?", opts: ["Con người cần giám sát, đánh giá, kiểm chứng và chịu trách nhiệm cuối cùng về quyết định/sản phẩm do AI hỗ trợ", "Giao toàn bộ quyền quyết định cho AI", "Tắt toàn bộ máy tính khi làm việc", "Không bao giờ dùng AI"], ans: 0 }
+        ];
+
+        // ============================================================
+        // 4. FIREBASE INIT & REAL-TIME LISTENERS
+        // ============================================================
+        async function initFirebase() {
+            const dot = document.getElementById('dbStatusDot');
+            const text = document.getElementById('dbStatusText');
+            if (!firebaseConfig) {
+                dot.className = "w-2 h-2 rounded-full bg-amber-400";
+                text.textContent = "Chế độ Demo (Offline)";
+                return;
+            }
+            try {
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+                isFirebaseReady = true;
+                dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+                text.textContent = "Firestore Online";
+
+                await seedDefaultStudentsIfNeeded();
+                listenToStudents();
+                listenToSubmissions();
+            } catch (error) {
+                console.error("Firebase init error:", error);
+                dot.className = "w-2 h-2 rounded-full bg-red-400";
+                text.textContent = "Lỗi kết nối DB";
+            }
+        }
+
+        async function seedDefaultStudentsIfNeeded() {
+            if (!isFirebaseReady || !currentUser) return;
+            try {
+                const stuRef = collection(db, 'artifacts', appId, 'public', 'data', 'students');
+                const snap = await getDocs(stuRef);
+                if (snap.empty) {
+                    for (const s of localStudents) {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', s.username), s);
+                    }
+                }
+            } catch (e) { console.error(e); }
+        }
+
+        function listenToStudents() {
+            if (!isFirebaseReady || !currentUser) return;
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'students'), (snapshot) => {
+                studentsCache = snapshot.docs.map(d => d.data());
+                document.getElementById('statTotalStudents').textContent = studentsCache.length;
+            }, (err) => console.error(err));
+        }
+
+        function listenToSubmissions() {
+            if (!isFirebaseReady || !currentUser) return;
+            onSnapshot(collection(db, 'artifacts', appId, 'public', 'data', 'submissions'), (snapshot) => {
+                submissionsCache = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                submissionsCache.sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+                renderAdminTable();
+            }, (err) => console.error(err));
+        }
+
+        // ============================================================
+        // 5. FAST SUBMIT (NO AI WAIT) & TEACHER-TRIGGERED AI GRADING
+        // ============================================================
+        window.openSubmitConfirm = () => document.getElementById('confirmSubmitModal').classList.remove('hidden');
+        window.closeSubmitConfirm = () => document.getElementById('confirmSubmitModal').classList.add('hidden');
+
+        window.saveGeminiApiKey = function() {
+            const val = document.getElementById('geminiApiKeyInput').value.trim();
+            geminiApiKey = val;
+            try {
+                if (val) {
+                    localStorage.setItem('qnu_gemini_api_key', val);
+                    showToast("Đã lưu Gemini API Key vào trình duyệt!");
+                } else {
+                    localStorage.removeItem('qnu_gemini_api_key');
+                    showToast("Đã xóa Gemini API Key.");
+                }
+            } catch (e) {
+                showToast("Đã áp dụng Gemini API Key cho phiên hiện tại!");
+            }
+        };
+
+        async function callGeminiJSON(systemPrompt, userContent) {
+            const key = (document.getElementById('geminiApiKeyInput')?.value || geminiApiKey || "").trim();
+            if (!key) {
+                throw new Error("Chưa nhập Gemini API Key! Vui lòng dán Key vào ô trên thanh công cụ.");
+            }
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`;
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+            try {
+                const res = await fetch(url, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    signal: controller.signal,
+                    body: JSON.stringify({
+                        systemInstruction: { parts: [{ text: systemPrompt }] },
+                        contents: [{ parts: [{ text: userContent }] }],
+                        generationConfig: { responseMimeType: "application/json", temperature: 0.1 }
+                    })
+                });
+                clearTimeout(timeoutId);
+                if (!res.ok) {
+                    const errBody = await res.text();
+                    throw new Error(`HTTP ${res.status}: ${errBody.slice(0, 120)}`);
+                }
+                const data = await res.json();
+                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+                return JSON.parse(text);
+            } catch (err) {
+                clearTimeout(timeoutId);
+                if (err.name === "AbortError") throw new Error("Hết thời gian chờ (Timeout 15 giây). Vui lòng thử lại.");
+                throw err;
+            }
+        }
+
+        async function gradeExcelWithAI(f1, f2, f3, f4) {
+            const system = `Bạn là giám khảo chấm 4 công thức Excel (mỗi câu 0.75 điểm, tổng tối đa 3.0 điểm).
+Đề bài (Sheet1: DuLieuSV, hàng 2-51; D2=Điểm QT, E2=Điểm CK, F2=Số buổi vắng, G2=Điểm TK; Sheet2: BangQuyDoi!$A$2:$B$5):
+1. G2: Điểm tổng kết = ROUND(D2*0.4+E2*0.6, 1) (chấp nhận tương đương)
+2. Xét qua môn dòng 2: IF(AND(G2>=5, F2<=3), "Đạt", "Học lại") (chấp nhận dấu , hoặc ;)
+3. Đếm SV lớp "GDTH K49C" có Điểm TK >= 8 và Vắng = 0: COUNTIFS(C2:C51,"GDTH K49C",G2:G51,">=8",F2:F51,0)
+4. Tra cứu mức học bổng tương đối theo G2: VLOOKUP(G2, BangQuyDoi!$A$2:$B$5, 2, TRUE) hoặc 1
+Trả về đúng JSON: {"score": number, "comment": "nhận xét ngắn gọn từng câu bằng tiếng Việt"}`;
+
+            const parsed = await callGeminiJSON(system, `Câu 1: ${f1}\nCâu 2: ${f2}\nCâu 3: ${f3}\nCâu 4: ${f4}`);
+            return {
+                score: Number(Math.min(3.0, Math.max(0, Number(parsed.score) || 0)).toFixed(2)),
+                comment: parsed.comment || "Đã chấm Excel bằng AI."
+            };
+        }
+
+        async function gradeDataCleaningWithAI(jsonText) {
+            const system = `Bạn là giám khảo chấm bài Xử lý & Làm sạch dữ liệu thành JSON (tối đa 1.5 điểm).
+Dữ liệu chuẩn sau khi loại bỏ câu tán gẫu và thông tin bị hủy (poster của Minh đã bị hủy) phải gồm đúng 4 công việc:
+1. "Slide dẫn chương trình cho MC" (hoặc tương đương) - người phụ trách: "Minh" - hạn chót: "28/12/2026" - trạng thái: "Chưa bắt đầu"
+2. "Câu hỏi minigame Kahoot" (hoặc tương đương) - người phụ trách: "Hoa" (KHÔNG phải Hùng) - hạn chót: "27/12/2026" - trạng thái: "Đang thực hiện"
+3. "Đặt mua 30 phần quà bánh kẹo" - người phụ trách: "Hùng" - hạn chót: "24/12/2026" - trạng thái: "Hoàn thành"
+4. "Thuê loa kẹo kéo" - người phụ trách: "Trang" - hạn chót: "27/12/2026" - trạng thái: "Chưa bắt đầu"
+Yêu cầu chấm:
+- Kiểm tra cú pháp JSON mảng hợp lệ (0.3đ)
+- Loại bỏ đúng việc bị hủy (poster) và câu tán gẫu (0.3đ)
+- Chính xác 4 khóa (cong_viec, nguoi_phu_trach, han_chot, trang_thai) và giá trị đúng từng mục (0.9đ)
+Trả về đúng JSON: {"score": number, "comment": "nhận xét ngắn gọn bằng tiếng Việt"}`;
+
+            const parsed = await callGeminiJSON(system, `KẾT QUẢ JSON SINH VIÊN NỘP:\n${jsonText}`);
+            return {
+                score: Number(Math.min(1.5, Math.max(0, Number(parsed.score) || 0)).toFixed(2)),
+                comment: parsed.comment || "Đã chấm nhiệm vụ 1 bằng AI."
+            };
+        }
+
+        async function gradePromptWithAI(promptText) {
+            const system = `Bạn là giám khảo chấm bài Thiết kế Prompt (Nhiệm vụ 2, tối đa 1.5 điểm).
+Tình huống gốc là các ghi chú rời rạc về hoạt động 45 phút An toàn thông tin & Ứng xử mạng xã hội.
+CẢNH BÁO ĐẠO VĂN: Nếu sinh viên CHỈ copy-paste nguyên văn các gạch đầu dòng ghi chú đề bài ("tổ chức hoạt động 45 phút cho lớp cuối cấp...", "học sinh hay xem video ngắn không kiểm soát...") mà không tự viết thành cấu trúc Prompt chuyên nghiệp, HÃY TRỪ ĐIỂM NẶNG (dưới 0.4 điểm).
+Chấm theo Rubric 5 tiêu chí (mỗi tiêu chí 0.3 điểm):
+1. Role/Persona (Vai trò chuyên gia/giáo viên cụ thể)
+2. Context & Audience (Bối cảnh lớp học, độ tuổi học sinh, vấn đề thực tế)
+3. Task cụ thể (Nhiệm vụ thiết kế kịch bản hoạt động 45 phút, có trò chơi nhóm 4 người)
+4. Constraints (Ràng buộc rõ: không lý thuyết khô khan, không từ IT khó, video <= 3 phút, không tốn chi phí đạo cụ)
+5. Output Format (Định dạng bảng hoặc cấu trúc rõ ràng gồm mốc thời gian, hoạt động GV, hoạt động HS, mục tiêu)
+Trả về đúng JSON: {"score": number, "comment": "nhận xét chi tiết ngắn gọn bằng tiếng Việt"}`;
+
+            const parsed = await callGeminiJSON(system, `PROMPT SINH VIÊN:\n${promptText}`);
+            return {
+                score: Number(Math.min(1.5, Math.max(0, Number(parsed.score) || 0)).toFixed(2)),
+                comment: parsed.comment || "Đã chấm nhiệm vụ 2 bằng AI."
+            };
+        }
+
+        // Fast student submission: ONLY grades MCQs & saves directly to Firestore
+        window.submitExam = async function() {
+            window.closeSubmitConfirm();
+            clearInterval(timerInterval);
+            document.getElementById('gradingOverlay').classList.remove('hidden');
+            document.getElementById('gradingStatusText').textContent = "Đang lưu bài làm lên hệ thống...";
+
+            let mcqScore = 0;
+            let mcqCorrectCount = 0;
+            currentMCQs.forEach(q => {
+                const selected = document.querySelector(`input[name="mcq_${q.id}"]:checked`);
+                if (selected && Number(selected.value) === q.ans) {
+                    mcqScore += 0.2;
+                    mcqCorrectCount++;
+                }
+            });
+            mcqScore = Number(mcqScore.toFixed(2));
+
+            const f1 = document.getElementById('ans_ex1').value.trim();
+            const f2 = document.getElementById('ans_ex2').value.trim();
+            const f3 = document.getElementById('ans_ex3').value.trim();
+            const f4 = document.getElementById('ans_ex4').value.trim();
+            const dataJsonRaw = document.getElementById('answerDataJson').value.trim();
+            const promptRaw = document.getElementById('answerPrompt').value.trim();
+            const submittedAt = new Date().toLocaleString('vi-VN');
+
+            const record = {
+                examCode: examRandomCode,
+                username: currentStudent.username,
+                fullName: currentStudent.fullName,
+                mssv: currentStudent.mssv,
+                stuClass: currentStudent.stuClass,
+                email: currentStudent.email,
+                mcqScore,
+                mcqCorrectCount,
+                excelScore: 0,
+                excelComment: "Chờ giảng viên bấm Chấm AI",
+                excelFormulas: { f1, f2, f3, f4 },
+                aiTask1Score: 0,
+                aiTask1Comment: "Chờ giảng viên bấm Chấm AI",
+                dataJsonRaw,
+                aiTask2Score: 0,
+                aiTask2Comment: "Chờ giảng viên bấm Chấm AI",
+                promptRaw,
+                aiScore: 0,
+                aiComment: "Chờ giảng viên bấm Chấm AI",
+                aiStatus: "pending",
+                totalScore: mcqScore,
+                submittedAt,
+                timestamp: Date.now()
+            };
+
+            if (isFirebaseReady && currentUser) {
+                try {
+                    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'submissions'), record);
+                } catch (err) {
+                    console.error("Lỗi lưu Firestore:", err);
+                }
+            } else {
+                record.id = "local_" + Date.now();
+                submissionsCache.unshift(record);
+                renderAdminTable();
+            }
+
+            document.getElementById('gradingOverlay').classList.add('hidden');
+            document.getElementById('doneName').textContent = currentStudent.fullName;
+            document.getElementById('doneMssv').textContent = currentStudent.mssv;
+            document.getElementById('doneClass').textContent = currentStudent.stuClass;
+            document.getElementById('doneTime').textContent = submittedAt;
+            showView('viewSubmitted');
+        };
+
+        window.gradeSingleSubmissionAI = async function(idx) {
+            const s = submissionsCache[idx];
+            if (!s) return;
+            const key = (document.getElementById('geminiApiKeyInput')?.value || geminiApiKey || "").trim();
+            if (!key) {
+                showToast("Vui lòng nhập và Lưu Gemini API Key trước khi chấm!");
+                document.getElementById('geminiApiKeyInput').focus();
+                return;
+            }
+
+            s.aiStatus = "grading";
+            renderAdminTable();
+
+            try {
+                const ef = s.excelFormulas || {};
+                const [excelRes, aiTask1Res, aiTask2Res] = await Promise.all([
+                    gradeExcelWithAI(ef.f1 || "", ef.f2 || "", ef.f3 || "", ef.f4 || ""),
+                    gradeDataCleaningWithAI(s.dataJsonRaw || ""),
+                    gradePromptWithAI(s.promptRaw || "")
+                ]);
+
+                const aiScore = Number((aiTask1Res.score + aiTask2Res.score).toFixed(2));
+                const aiComment = `NV1 (${aiTask1Res.score}/1.5đ): ${aiTask1Res.comment} | NV2 (${aiTask2Res.score}/1.5đ): ${aiTask2Res.comment}`;
+                const totalScore = Number(((Number(s.mcqScore) || 0) + excelRes.score + aiScore).toFixed(2));
+
+                const updatedFields = {
+                    excelScore: excelRes.score,
+                    excelComment: excelRes.comment,
+                    aiTask1Score: aiTask1Res.score,
+                    aiTask1Comment: aiTask1Res.comment,
+                    aiTask2Score: aiTask2Res.score,
+                    aiTask2Comment: aiTask2Res.comment,
+                    aiScore,
+                    aiComment,
+                    totalScore,
+                    aiStatus: "graded"
+                };
+
+                Object.assign(s, updatedFields);
+                if (isFirebaseReady && currentUser && s.id && !s.id.startsWith("local_")) {
+                    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'submissions', s.id), updatedFields);
+                }
+                showToast(`Đã chấm AI xong cho ${s.fullName}: ${totalScore}/10 điểm`);
+            } catch (err) {
+                console.error("AI grading error:", err);
+                s.aiStatus = "error";
+                s.aiComment = "Lỗi AI: " + err.message;
+                if (isFirebaseReady && currentUser && s.id && !s.id.startsWith("local_")) {
+                    try {
+                        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'submissions', s.id), {
+                            aiStatus: "error",
+                            aiComment: s.aiComment
+                        });
+                    } catch (e) {}
+                }
+                showToast(`Lỗi chấm AI (${s.fullName}): ${err.message}`);
+            }
+            renderAdminTable();
+        };
+
+        window.gradeAllPendingAI = async function() {
+            const key = (document.getElementById('geminiApiKeyInput')?.value || geminiApiKey || "").trim();
+            if (!key) {
+                showToast("Vui lòng nhập và Lưu Gemini API Key trước khi chấm!");
+                document.getElementById('geminiApiKeyInput').focus();
+                return;
+            }
+            const pendingIndexes = submissionsCache
+                .map((s, idx) => (s.aiStatus !== "graded" ? idx : -1))
+                .filter(idx => idx !== -1);
+
+            if (pendingIndexes.length === 0) {
+                showToast("Tất cả bài nộp đều đã được chấm AI!");
+                return;
+            }
+
+            const btn = document.getElementById('btnGradeAllPending');
+            btn.disabled = true;
+            btn.classList.add('opacity-60', 'cursor-not-allowed');
+            showToast(`Bắt đầu chấm AI tuần tự ${pendingIndexes.length} bài...`);
+
+            for (const idx of pendingIndexes) {
+                await window.gradeSingleSubmissionAI(idx);
+            }
+
+            btn.disabled = false;
+            btn.classList.remove('opacity-60', 'cursor-not-allowed');
+            showToast("Hoàn tất chấm AI hàng loạt!");
+        };
+
+        // Student Login
+        document.getElementById('studentLoginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const username = document.getElementById('loginUsername').value.trim();
+            const password = document.getElementById('loginPassword').value.trim();
+            const fullName = document.getElementById('stuFullName').value.trim();
+            const mssv = document.getElementById('stuMssv').value.trim();
+            const stuClass = document.getElementById('stuClass').value;
+            const email = document.getElementById('stuEmail').value.trim();
+
+            const errBox = document.getElementById('loginError');
+            const errText = document.getElementById('loginErrorText');
+
+            if (!stuClass) {
+                errText.textContent = "Vui lòng chọn Lớp của bạn!";
+                errBox.classList.remove('hidden');
+                return;
+            }
+
+            const matched = studentsCache.find(s => s.username === username && s.password === password);
+            if (!matched) {
+                errText.textContent = "Tài khoản hoặc mật khẩu không đúng! (Demo: sv01 / 123456)";
+                errBox.classList.remove('hidden');
+                return;
+            }
+            errBox.classList.add('hidden');
+
+            currentStudent = { username, fullName, mssv, stuClass, email: email || "(Không nhập)" };
+            currentMCQs = shuffleArray(QUESTION_BANK).slice(0, 20);
+            examRandomCode = Math.floor(100 + Math.random() * 900).toString();
+
+            renderExamUI();
+            startExamTimer();
+            showView('viewExam');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Đã phát ngẫu nhiên 20 câu trắc nghiệm (Đề #${examRandomCode}). Chúc bạn làm bài tốt!`);
+        });
+
+        function renderExamUI() {
+            document.getElementById('examCodeLabel').textContent = examRandomCode;
+            document.getElementById('examStuName').textContent = currentStudent.fullName;
+            document.getElementById('examStuMssv').textContent = currentStudent.mssv;
+            document.getElementById('examStuClass').textContent = currentStudent.stuClass;
+
+            const mcqContainer = document.getElementById('mcqContainer');
+            mcqContainer.innerHTML = currentMCQs.map((q, idx) => `
+                <div class="space-y-3 pb-5 ${idx < currentMCQs.length - 1 ? 'border-b border-slate-100' : ''}">
+                    <p class="font-semibold text-sm sm:text-base text-slate-800">
+                        <span class="text-blue-700 font-bold">Câu ${idx + 1} (${q.clo}):</span> ${q.q}
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pl-1">
+                        ${q.opts.map((opt, oIdx) => `
+                            <label class="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 hover:bg-blue-50/60 hover:border-blue-300 cursor-pointer transition text-xs sm:text-sm">
+                                <input type="radio" name="mcq_${q.id}" value="${oIdx}" onchange="window.updateExamProgress()" class="mt-0.5 text-blue-600 focus:ring-blue-500">
+                                <span><strong>${String.fromCharCode(65 + oIdx)}.</strong> ${opt}</span>
+                            </label>
+                        `).join('')}
+                    </div>
+                </div>
+            `).join('');
+
+            ['ans_ex1', 'ans_ex2', 'ans_ex3', 'ans_ex4', 'answerDataJson', 'answerPrompt'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            window.updateExamProgress();
+        }
+
+        window.updateExamProgress = function() {
+            const totalItems = 20 + 4 + 2;
+            let answered = 0;
+            currentMCQs.forEach(q => {
+                if (document.querySelector(`input[name="mcq_${q.id}"]:checked`)) answered++;
+            });
+            ['ans_ex1', 'ans_ex2', 'ans_ex3', 'ans_ex4', 'answerDataJson', 'answerPrompt'].forEach(id => {
+                if (document.getElementById(id).value.trim()) answered++;
+            });
+            const pct = Math.round((answered / totalItems) * 100);
+            document.getElementById('examProgressBar').style.width = `${pct}%`;
+            document.getElementById('examProgressText').textContent = `${pct}% hoàn thành`;
+        };
+
+        function startExamTimer() {
+            clearInterval(timerInterval);
+            timeLeftSeconds = 60 * 60;
+            const timerEl = document.getElementById('headerTimer');
+            const display = document.getElementById('timerDisplay');
+            timerEl.classList.remove('timer-warning');
+
+            timerInterval = setInterval(() => {
+                timeLeftSeconds--;
+                const m = Math.floor(timeLeftSeconds / 60).toString().padStart(2, '0');
+                const s = (timeLeftSeconds % 60).toString().padStart(2, '0');
+                display.textContent = `${m}:${s}`;
+                if (timeLeftSeconds <= 300) timerEl.classList.add('timer-warning');
+                if (timeLeftSeconds <= 0) {
+                    clearInterval(timerInterval);
+                    showToast("Đã hết giờ làm bài! Hệ thống tự động nộp bài...");
+                    window.submitExam();
+                }
+            }, 1000);
+        }
+
+        // ============================================================
+        // 6. GENERATE REAL .XLSX SAMPLE FILE VIA SHEETJS
+        // ============================================================
+        window.downloadSampleExcelXLSX = function() {
+            const classes = ["GDTH K49C", "GDMN K49C", "NNA K49B"];
+            const ho = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Vũ", "Đặng", "Bùi"];
+            const dem = ["Văn", "Thị", "Minh", "Ngọc", "Hoài", "Thu", "Quốc", "Gia"];
+            const ten = ["An", "Bình", "Cường", "Dung", "Hà", "Huy", "Lan", "Mai", "Nam", "Trang", "Vy"];
+
+            const dataRows = [];
+            for (let i = 1; i <= 50; i++) {
+                const mssv = `495105${String(i).padStart(4, '0')}`;
+                const name = `${ho[i % ho.length]} ${dem[(i * 3) % dem.length]} ${ten[(i * 7) % ten.length]}`;
+                const lop = classes[i % classes.length];
+                const dqt = Number((5 + (i * 1.3) % 5).toFixed(1));
+                const dck = Number((4 + (i * 1.7) % 6).toFixed(1));
+                const vang = i % 5;
+                dataRows.push({
+                    "Mã SV": mssv,
+                    "Họ và tên": name,
+                    "Lớp": lop,
+                    "Điểm quá trình": dqt,
+                    "Điểm cuối kỳ": dck,
+                    "Số buổi vắng": vang,
+                    "Điểm tổng kết / Kết quả": ""
+                });
+            }
+
+            const lookupRows = [
+                { "Ngưỡng điểm tối thiểu": 0, "Mức học bổng": "Không đạt" },
+                { "Ngưỡng điểm tối thiểu": 5, "Mức học bổng": "Khuyến khích" },
+                { "Ngưỡng điểm tối thiểu": 7, "Mức học bổng": "Khá" },
+                { "Ngưỡng điểm tối thiểu": 8.5, "Mức học bổng": "Xuất sắc" }
+            ];
+
+            const wb = XLSX.utils.book_new();
+            const ws1 = XLSX.utils.json_to_sheet(dataRows);
+            ws1['!cols'] = [{ wch: 14 }, { wch: 22 }, { wch: 13 }, { wch: 15 }, { wch: 14 }, { wch: 14 }, { wch: 22 }];
+            XLSX.utils.book_append_sheet(wb, ws1, "DuLieuSV");
+
+            const ws2 = XLSX.utils.json_to_sheet(lookupRows);
+            ws2['!cols'] = [{ wch: 22 }, { wch: 16 }];
+            XLSX.utils.book_append_sheet(wb, ws2, "BangQuyDoi");
+
+            XLSX.writeFile(wb, "KetQua_HocTap_QNU_K49.xlsx");
+            showToast("Đã tải file Excel mẫu KetQua_HocTap_QNU_K49.xlsx!");
+        };
+
+        window.resetToLogin = function() {
+            currentStudent = null;
+            document.getElementById('studentLoginForm').reset();
+            showView('viewLogin');
+        };
+
+        // ============================================================
+        // 7. ADMIN DASHBOARD & EXCEL EXPORT
+        // ============================================================
+        document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            const pw = document.getElementById('adminPasswordInput').value;
+            const err = document.getElementById('adminLoginError');
+            if (pw === ADMIN_PASS) {
+                err.classList.add('hidden');
+                const keyInput = document.getElementById('geminiApiKeyInput');
+                if (keyInput) keyInput.value = geminiApiKey;
+                showView('viewAdminDashboard');
+                renderAdminTable();
+                document.getElementById('statTotalStudents').textContent = studentsCache.length;
+            } else {
+                err.textContent = "Sai mật khẩu quản trị!";
+                err.classList.remove('hidden');
+            }
+        });
+
+        function renderAdminTable() {
+            const tbody = document.getElementById('submissionsTableBody');
+            document.getElementById('statTotalSubs').textContent = submissionsCache.length;
+            if (submissionsCache.length === 0) {
+                document.getElementById('statAvgScore').textContent = "0.00";
+                tbody.innerHTML = `<tr><td colspan="11" class="text-center py-8 text-slate-400">Chưa có bài nộp nào.</td></tr>`;
+                return;
+            }
+            const avg = submissionsCache.reduce((a, b) => a + (Number(b.totalScore) || 0), 0) / submissionsCache.length;
+            document.getElementById('statAvgScore').textContent = avg.toFixed(2);
+
+            tbody.innerHTML = submissionsCache.map((s, idx) => {
+                let statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-100 text-amber-800">Chờ chấm AI</span>`;
+                if (s.aiStatus === "grading") {
+                    statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800 animate-pulse">Đang chấm...</span>`;
+                } else if (s.aiStatus === "graded") {
+                    statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">Đã chấm</span>`;
+                } else if (s.aiStatus === "error") {
+                    statusBadge = `<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700" title="${(s.aiComment || '').replace(/"/g, '&quot;')}">Lỗi API</span>`;
+                }
+
+                return `
+                <tr class="hover:bg-slate-50 transition">
+                    <td class="py-3 px-4 font-medium text-slate-800">${s.fullName}</td>
+                    <td class="py-3 px-4 text-slate-600">${s.mssv}</td>
+                    <td class="py-3 px-4 font-semibold text-blue-700">${s.stuClass}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500">${s.email}</td>
+                    <td class="py-3 px-4 text-center">${s.mcqScore}</td>
+                    <td class="py-3 px-4 text-center">${s.aiStatus === "graded" ? s.excelScore : "-"}</td>
+                    <td class="py-3 px-4 text-center">${s.aiStatus === "graded" ? s.aiScore : "-"}</td>
+                    <td class="py-3 px-4 text-center font-bold text-blue-900 bg-blue-50/40">${s.totalScore}</td>
+                    <td class="py-3 px-4 text-center">${statusBadge}</td>
+                    <td class="py-3 px-4 text-xs text-slate-500">${s.submittedAt}</td>
+                    <td class="py-3 px-4 text-center">
+                        <div class="flex items-center justify-center gap-1.5">
+                            <button onclick="window.gradeSingleSubmissionAI(${idx})" ${s.aiStatus === "grading" ? "disabled" : ""} class="text-xs bg-indigo-600 hover:bg-indigo-700 text-white font-semibold px-2 py-1 rounded disabled:opacity-50">
+                                Chấm AI
+                            </button>
+                            <button onclick="window.viewSubmissionDetail(${idx})" class="text-xs bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold px-2 py-1 rounded border border-blue-200">
+                                Chi tiết
+                            </button>
+                        </div>
+                    </td>
+                </tr>`;
+            }).join('');
+        }
+
+        window.viewSubmissionDetail = function(idx) {
+            const s = submissionsCache[idx];
+            if (!s) return;
+            document.getElementById('detailModalTitle').textContent = `${s.fullName} (${s.mssv})`;
+            document.getElementById('detailModalSubtitle').textContent = `Lớp: ${s.stuClass} • Email: ${s.email} • Đề #${s.examCode}`;
+            const ef = s.excelFormulas || {};
+            document.getElementById('detailModalBody').innerHTML = `
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+                    <div class="bg-blue-50 p-2 rounded-lg"><p class="text-[11px] text-slate-500">Trắc nghiệm (${s.mcqCorrectCount}/20)</p><p class="font-bold text-blue-800">${s.mcqScore}/4</p></div>
+                    <div class="bg-emerald-50 p-2 rounded-lg"><p class="text-[11px] text-slate-500">Excel</p><p class="font-bold text-emerald-800">${s.excelScore}/3</p></div>
+                    <div class="bg-indigo-50 p-2 rounded-lg"><p class="text-[11px] text-slate-500">AI</p><p class="font-bold text-indigo-800">${s.aiScore}/3</p></div>
+                    <div class="bg-slate-800 text-white p-2 rounded-lg"><p class="text-[11px] text-slate-300">TỔNG ĐIỂM</p><p class="font-bold">${s.totalScore}/10</p></div>
+                </div>
+                <div class="space-y-1.5">
+                    <h4 class="font-bold text-slate-800">Công thức Excel (${s.excelScore}/3đ)</h4>
+                    <div class="bg-slate-50 p-3 rounded-lg border text-xs font-mono space-y-1">
+                        <p><strong>1.</strong> ${ef.f1 || '(Trống)'}</p>
+                        <p><strong>2.</strong> ${ef.f2 || '(Trống)'}</p>
+                        <p><strong>3.</strong> ${ef.f3 || '(Trống)'}</p>
+                        <p><strong>4.</strong> ${ef.f4 || '(Trống)'}</p>
+                    </div>
+                    <p class="text-xs text-emerald-700 bg-emerald-50 p-2 rounded border border-emerald-200"><strong>Nhận xét Excel:</strong> ${s.excelComment || ''}</p>
+                </div>
+                <div class="space-y-1.5">
+                    <h4 class="font-bold text-slate-800">Nhiệm vụ 1 (AI): Xử lý dữ liệu JSON (${s.aiTask1Score ?? '-'}/1.5đ)</h4>
+                    <div class="bg-slate-50 p-3 rounded-lg border text-xs font-mono whitespace-pre-wrap">${s.dataJsonRaw || '(Trống)'}</div>
+                    <p class="text-xs text-indigo-700 bg-indigo-50 p-2 rounded border border-indigo-200"><strong>Nhận xét AI (NV1):</strong> ${s.aiTask1Comment || ''}</p>
+                </div>
+                <div class="space-y-1.5">
+                    <h4 class="font-bold text-slate-800">Nhiệm vụ 2 (AI): Thiết kế Prompt (${s.aiTask2Score ?? '-'}/1.5đ)</h4>
+                    <div class="bg-slate-50 p-3 rounded-lg border text-xs whitespace-pre-wrap">${s.promptRaw || '(Trống)'}</div>
+                    <p class="text-xs text-indigo-700 bg-indigo-50 p-2 rounded border border-indigo-200"><strong>Nhận xét AI (NV2):</strong> ${s.aiTask2Comment || s.aiComment || ''}</p>
+                </div>
+            `;
+            document.getElementById('detailModal').classList.remove('hidden');
+        };
+        window.closeDetailModal = () => document.getElementById('detailModal').classList.add('hidden');
+
+        window.downloadTemplateStudentCSV = function() {
+            const csv = "\uFEFFusername,password,hoten,mssv,lop,email\nsv01,123456,Nguyễn Văn An,4951050001,GDTH K49C,an.nv@st.qnu.edu.vn\nsv02,123456,Trần Thị Bình,4951050002,NNA K49B,";
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = "Mau_DanhSach_SinhVien_K49.csv";
+            a.click();
+            URL.revokeObjectURL(url);
+        };
+
+        window.handleStudentCSVUpload = async function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const text = await file.text();
+            const lines = text.split(/\r?\n/).filter(l => l.trim());
+            let count = 0;
+            for (let i = 1; i < lines.length; i++) {
+                const cols = lines[i].split(',').map(c => c.trim());
+                if (cols.length >= 2 && cols[0]) {
+                    const stu = { username: cols[0], password: cols[1], hoten: cols[2] || "", mssv: cols[3] || "", lop: cols[4] || "", email: cols[5] || "" };
+                    if (isFirebaseReady && currentUser) {
+                        await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'students', stu.username), stu);
+                    } else {
+                        const existing = studentsCache.findIndex(s => s.username === stu.username);
+                        if (existing >= 0) studentsCache[existing] = stu;
+                        else studentsCache.push(stu);
+                    }
+                    count++;
+                }
+            }
+            document.getElementById('statTotalStudents').textContent = studentsCache.length;
+            showToast(`Đã tải lên thành công ${count} tài khoản sinh viên!`);
+            event.target.value = '';
+        };
+
+        window.exportResultsToExcel = function() {
+            if (submissionsCache.length === 0) {
+                showToast("Chưa có bài nộp nào để xuất Excel!");
+                return;
+            }
+            const data = submissionsCache.map(s => ({
+                "Họ tên": s.fullName,
+                "MSSV": s.mssv,
+                "Lớp": s.stuClass,
+                "Email": s.email,
+                "Điểm Trắc nghiệm (/4)": s.mcqScore,
+                "Số câu đúng (/20)": s.mcqCorrectCount,
+                "Điểm Excel (/3)": s.excelScore,
+                "Nhận xét Excel": s.excelComment,
+                "Điểm AI (/3)": s.aiScore,
+                "Nhận xét AI": s.aiComment,
+                "Tổng điểm (/10)": s.totalScore,
+                "Thời gian nộp": s.submittedAt
+            }));
+            const ws = XLSX.utils.json_to_sheet(data);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "BangDiem_KyNangSo_AI");
+            XLSX.writeFile(wb, `BangDiem_KyNangSo_AI_${new Date().toISOString().slice(0,10)}.xlsx`);
+            showToast("Đã xuất file Excel bảng điểm (.xlsx)!");
+        };
+
+        window.onload = () => {
+            lucide.createIcons();
+            initFirebase();
+        };
+    </script>
+</body>
+</html>
