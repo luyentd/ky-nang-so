@@ -915,7 +915,7 @@ Trả về đúng JSON: {"score": number, "comment": "nhận xét chi tiết ng�
             currentMCQs.forEach(q => {
                 const selected = document.querySelector(`input[name="mcq_${q.id}"]:checked`);
                 if (selected && Number(selected.value) === q.ans) {
-                    mcqScore += 0.2;
+                    mcqScore += 4 / 30;
                     mcqCorrectCount++;
                 }
             });
@@ -1095,14 +1095,14 @@ Trả về đúng JSON: {"score": number, "comment": "nhận xét chi tiết ng�
             errBox.classList.add('hidden');
 
             currentStudent = { username, fullName, mssv, stuClass, email: email || "(Không nhập)" };
-            currentMCQs = shuffleArray(QUESTION_BANK).slice(0, 20);
+            currentMCQs = shuffleArray(QUESTION_BANK).slice(0, 30);
             examRandomCode = Math.floor(100 + Math.random() * 900).toString();
 
             renderExamUI();
             startExamTimer();
             showView('viewExam');
             window.scrollTo({ top: 0, behavior: 'smooth' });
-            showToast(`Đã phát ngẫu nhiên 20 câu trắc nghiệm (Đề #${examRandomCode}). Chúc bạn làm bài tốt!`);
+            showToast(`Đã phát ngẫu nhiên 30 câu trắc nghiệm (Đề #${examRandomCode}). Chúc bạn làm bài tốt!`);
         });
 
         function renderExamUI() {
@@ -1135,7 +1135,7 @@ Trả về đúng JSON: {"score": number, "comment": "nhận xét chi tiết ng�
         }
 
         window.updateExamProgress = function() {
-            const totalItems = 20 + 4 + 2;
+            const totalItems = 30 + 4 + 2;
             let answered = 0;
             currentMCQs.forEach(q => {
                 if (document.querySelector(`input[name="mcq_${q.id}"]:checked`)) answered++;
@@ -1298,7 +1298,7 @@ Trả về đúng JSON: {"score": number, "comment": "nhận xét chi tiết ng�
             const ef = s.excelFormulas || {};
             document.getElementById('detailModalBody').innerHTML = `
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-                    <div class="bg-blue-50 p-2 rounded-lg"><p class="text-[11px] text-slate-500">Trắc nghiệm (${s.mcqCorrectCount}/20)</p><p class="font-bold text-blue-800">${s.mcqScore}/4</p></div>
+                    <div class="bg-blue-50 p-2 rounded-lg"><p class="text-[11px] text-slate-500">Trắc nghiệm (${s.mcqCorrectCount}/30)</p><p class="font-bold text-blue-800">${s.mcqScore}/4</p></div>
                     <div class="bg-emerald-50 p-2 rounded-lg"><p class="text-[11px] text-slate-500">Excel</p><p class="font-bold text-emerald-800">${s.excelScore}/3</p></div>
                     <div class="bg-indigo-50 p-2 rounded-lg"><p class="text-[11px] text-slate-500">AI</p><p class="font-bold text-indigo-800">${s.aiScore}/3</p></div>
                     <div class="bg-slate-800 text-white p-2 rounded-lg"><p class="text-[11px] text-slate-300">TỔNG ĐIỂM</p><p class="font-bold">${s.totalScore}/10</p></div>
@@ -1375,7 +1375,7 @@ Trả về đúng JSON: {"score": number, "comment": "nhận xét chi tiết ng�
                 "Lớp": s.stuClass,
                 "Email": s.email,
                 "Điểm Trắc nghiệm (/4)": s.mcqScore,
-                "Số câu đúng (/20)": s.mcqCorrectCount,
+                "Số câu đúng (/30)": s.mcqCorrectCount,
                 "Điểm Excel (/3)": s.excelScore,
                 "Nhận xét Excel": s.excelComment,
                 "Điểm AI (/3)": s.aiScore,
