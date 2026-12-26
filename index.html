@@ -85,7 +85,7 @@
                         <i data-lucide="user-check" class="w-6 h-6"></i>
                         Đăng nhập phòng thi Sinh viên
                     </h2>
-                    <p class="text-sm text-blue-100 mt-1">Sử dụng tài khoản do giảng viên cấp. Thời gian làm bài: <strong>60 phút</strong> (20 câu trắc nghiệm ngẫu nhiên + Thực hành Excel + Ứng dụng AI).</p>
+                    <p class="text-sm text-blue-100 mt-1">Sử dụng tài khoản do giảng viên cấp. Thời gian làm bài: <strong>60 phút</strong> (30 câu trắc nghiệm ngẫu nhiên + Thực hành Excel + Ứng dụng AI).</p>
                 </div>
 
                 <form id="studentLoginForm" class="p-6 space-y-5">
@@ -171,17 +171,17 @@
                 </div>
             </div>
 
-            <!-- Part 1: Multiple Choice (20 random out of 50) -->
+            <!-- Part 1: Multiple Choice (30 random out of 50) -->
             <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div class="bg-slate-50 border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                        <h3 class="text-base sm:text-lg font-bold text-blue-900">PHẦN 1: TRẮC NGHIỆM KIẾN THỨC & TÌNH HUỐNG (20 CÂU)</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Hệ thống tự động chọn ngẫu nhiên 20 câu từ ngân hàng 50 câu chuẩn đề cương (0.2 điểm/câu).</p>
+                        <h3 class="text-base sm:text-lg font-bold text-blue-900">PHẦN 1: TRẮC NGHIỆM KIẾN THỨC & TÌNH HUỐNG (30 CÂU)</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Hệ thống tự động chọn ngẫu nhiên 30 câu từ ngân hàng 50 câu chuẩn đề cương (0.2 điểm/câu).</p>
                     </div>
                     <span class="text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200 px-2.5 py-1 rounded-lg">4.0 điểm</span>
                 </div>
                 <div id="mcqContainer" class="p-6 space-y-6">
-                    <!-- Dynamic 20 MCQs injected here -->
+                    <!-- Dynamic 30 MCQs injected here -->
                 </div>
             </div>
 
@@ -547,16 +547,16 @@
         // ============================================================
         const ADMIN_PASS = "trandinh@123"; // <-- ĐỔI MẬT KHẨU GIẢNG VIÊN TẠI ĐÂY
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'qnu-digital-ai-exam-2026';
-        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
-        // const firebaseConfig = {
-        //   apiKey: "AIzaSyD4ywMYh48CTH-dtWPibwhfWRmcXnmhoVg",
-        //   authDomain: "thi-kynangso-qnu.firebaseapp.com",
-        //   projectId: "thi-kynangso-qnu",
-        //   storageBucket: "thi-kynangso-qnu.firebasestorage.app",
-        //   messagingSenderId: "685558321537",
-        //   appId: "1:685558321537:web:c8822383d64d5eb3179880",
-        //   measurementId: "G-9K0V8DDLQL"
-        // };
+        // const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const firebaseConfig = {
+          apiKey: "AIzaSyD4ywMYh48CTH-dtWPibwhfWRmcXnmhoVg",
+          authDomain: "thi-kynangso-qnu.firebaseapp.com",
+          projectId: "thi-kynangso-qnu",
+          storageBucket: "thi-kynangso-qnu.firebasestorage.app",
+          messagingSenderId: "685558321537",
+          appId: "1:685558321537:web:c8822383d64d5eb3179880",
+          measurementId: "G-9K0V8DDLQL"
+        };
         let geminiApiKey = "";
         try { geminiApiKey = localStorage.getItem('qnu_gemini_api_key') || ""; } catch (e) {}
 
